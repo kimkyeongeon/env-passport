@@ -1,0 +1,688 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>🌍 환경 여권 — 세계지도 속 환경이야기</title>
+<style>
+  :root {
+    --forest: #1B4332;
+    --leaf: #40916C;
+    --mint: #74C69D;
+    --paper: #F8F5EF;
+    --paper2: #EDE9DF;
+    --stamp-gold: #C9A84C;
+    --stamp-red: #9B2335;
+    --ink: #1A1A1A;
+    --ink-muted: #5C5C4E;
+    --border: rgba(27,67,50,0.15);
+    --r: 10px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; background: var(--paper); font-family: 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif; color: var(--ink); overflow: hidden; }
+
+  /* ── PASSPORT COVER ── */
+  #cover {
+    position: fixed; inset: 0; background: var(--forest);
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    z-index: 100; transition: transform 0.6s cubic-bezier(.4,0,.2,1);
+  }
+  #cover.hide { transform: translateY(-100%); }
+  .cover-emblem { font-size: 56px; margin-bottom: 16px; filter: drop-shadow(0 4px 12px rgba(0,0,0,0.4)); }
+  .cover-title { color: var(--stamp-gold); font-size: 11px; letter-spacing: 0.25em; text-transform: uppercase; margin-bottom: 6px; }
+  .cover-name { color: #fff; font-size: 22px; font-weight: 600; text-align: center; line-height: 1.3; margin-bottom: 4px; }
+  .cover-sub { color: rgba(255,255,255,0.55); font-size: 12px; }
+  .cover-line { width: 48px; height: 1px; background: var(--stamp-gold); margin: 20px auto; }
+  .cover-open {
+    background: var(--stamp-gold); color: var(--forest);
+    border: none; border-radius: 24px; padding: 12px 28px;
+    font-size: 14px; font-weight: 700; cursor: pointer;
+    letter-spacing: 0.05em; margin-top: 8px;
+  }
+  .cover-open:active { opacity: 0.85; transform: scale(0.97); }
+
+  /* ── MAIN APP ── */
+  #app {
+    display: flex; flex-direction: column; height: 100%;
+    max-width: 430px; margin: 0 auto; position: relative;
+  }
+
+  /* passport header */
+  .pp-header {
+    background: var(--forest); padding: 12px 16px 10px;
+    display: flex; align-items: center; gap: 10px; flex-shrink: 0;
+  }
+  .pp-header-icon { font-size: 22px; }
+  .pp-header-text h1 { color: var(--stamp-gold); font-size: 10px; letter-spacing: 0.2em; text-transform: uppercase; }
+  .pp-header-text p { color: rgba(255,255,255,0.8); font-size: 13px; font-weight: 600; }
+  .pp-header-badge {
+    margin-left: auto; background: var(--stamp-gold); color: var(--forest);
+    font-size: 10px; font-weight: 700; padding: 3px 8px; border-radius: 10px;
+    letter-spacing: 0.05em;
+  }
+
+  /* tab bar */
+  .tab-bar {
+    display: flex; background: var(--forest); border-top: 1px solid rgba(255,255,255,0.1);
+    flex-shrink: 0;
+  }
+  .tab {
+    flex: 1; padding: 8px 4px 9px; text-align: center; font-size: 11px;
+    color: rgba(255,255,255,0.5); cursor: pointer; border: none;
+    background: none; transition: color 0.2s; letter-spacing: 0.02em;
+    display: flex; flex-direction: column; align-items: center; gap: 2px;
+  }
+  .tab .tab-icon { font-size: 16px; }
+  .tab.active { color: var(--stamp-gold); }
+  .tab.active .tab-icon { transform: scale(1.1); }
+
+  /* scrollable content */
+  .screen { display: none; flex: 1; overflow-y: auto; }
+  .screen.active { display: flex; flex-direction: column; }
+
+  /* ── SCAN SCREEN ── */
+  #scan-screen { background: #111; }
+  .camera-area {
+    position: relative; width: 100%; aspect-ratio: 1;
+    background: #000; flex-shrink: 0;
+  }
+  #video { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .scan-frame {
+    position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+    pointer-events: none;
+  }
+  .scan-rect {
+    width: 62%; aspect-ratio: 3/2; position: relative;
+  }
+  .corner {
+    position: absolute; width: 20px; height: 20px;
+    border-color: var(--stamp-gold); border-style: solid; border-width: 0;
+  }
+  .corner.tl { top:0; left:0; border-top-width:3px; border-left-width:3px; }
+  .corner.tr { top:0; right:0; border-top-width:3px; border-right-width:3px; }
+  .corner.bl { bottom:0; left:0; border-bottom-width:3px; border-left-width:3px; }
+  .corner.br { bottom:0; right:0; border-bottom-width:3px; border-right-width:3px; }
+  .scan-hint {
+    position: absolute; bottom: 10px; left: 50%; transform: translateX(-50%);
+    background: rgba(0,0,0,0.65); color: rgba(255,255,255,0.85);
+    font-size: 11px; padding: 4px 14px; border-radius: 20px; white-space: nowrap;
+  }
+  .scan-pulse {
+    position: absolute; inset: 0;
+    background: linear-gradient(transparent 40%, rgba(201,168,76,0.08) 50%, transparent 60%);
+    animation: pulse-scan 2s ease-in-out infinite;
+    opacity: 0;
+  }
+  .scan-pulse.active { opacity: 1; }
+  @keyframes pulse-scan {
+    0%,100% { transform: translateY(-50%); }
+    50% { transform: translateY(50%); }
+  }
+  #canvas { display: none; }
+  .scan-controls {
+    background: #111; padding: 12px 16px; display: flex; gap: 10px; flex-shrink: 0;
+  }
+  .btn-primary {
+    flex: 1; background: var(--leaf); color: #fff; border: none;
+    border-radius: var(--r); padding: 13px; font-size: 14px; font-weight: 600;
+    cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 6px;
+  }
+  .btn-primary:active { opacity: 0.8; transform: scale(0.98); }
+  .btn-primary:disabled { background: #333; color: #666; }
+  .btn-secondary {
+    background: #222; color: rgba(255,255,255,0.7); border: 1px solid #333;
+    border-radius: var(--r); padding: 13px 16px; font-size: 14px;
+    cursor: pointer; display: flex; align-items: center; justify-content: center;
+  }
+  .btn-secondary:active { opacity: 0.8; }
+
+  /* result panel */
+  #result-panel {
+    background: var(--paper); border-radius: 16px 16px 0 0;
+    min-height: 200px; padding: 16px; flex: 1;
+    display: none;
+  }
+  #result-panel.show { display: block; }
+  .result-drag { width: 40px; height: 4px; background: var(--paper2); border-radius: 2px; margin: 0 auto 14px; }
+
+  /* stamp effect */
+  .stamp-card {
+    background: var(--paper); border: 1.5px solid var(--stamp-gold);
+    border-radius: 8px; padding: 12px 14px; margin-bottom: 12px;
+    position: relative; overflow: hidden;
+  }
+  .stamp-card::before {
+    content: ''; position: absolute; inset: 0;
+    background: repeating-linear-gradient(
+      45deg, transparent, transparent 10px,
+      rgba(201,168,76,0.04) 10px, rgba(201,168,76,0.04) 11px
+    );
+  }
+  .stamp-top { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; }
+  .stamp-flag { font-size: 44px; line-height: 1; }
+  .stamp-info { flex: 1; }
+  .stamp-country { font-size: 18px; font-weight: 700; color: var(--forest); }
+  .stamp-code { font-size: 10px; color: var(--ink-muted); letter-spacing: 0.1em; margin-bottom: 2px; }
+  .stamp-topic { font-size: 11px; color: var(--ink-muted); line-height: 1.4; }
+  .stamp-no { font-size: 10px; color: var(--stamp-gold); font-weight: 700; }
+  .stamp-divider { border: none; border-top: 1px dashed var(--border); margin: 8px 0; }
+  .btn-padlet {
+    width: 100%; background: var(--forest); color: #fff; border: none;
+    border-radius: 8px; padding: 12px; font-size: 14px; font-weight: 600;
+    cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px;
+    letter-spacing: 0.02em;
+  }
+  .btn-padlet:active { background: var(--leaf); transform: scale(0.98); }
+  .no-link-msg { font-size: 12px; color: var(--ink-muted); text-align: center; padding: 8px; }
+
+  /* candidates */
+  .cand-label { font-size: 11px; color: var(--ink-muted); margin: 12px 0 6px; letter-spacing: 0.05em; }
+  .cand-list { display: flex; flex-direction: column; gap: 6px; }
+  .cand-item {
+    display: flex; align-items: center; gap: 10px;
+    background: var(--paper2); border-radius: 8px; padding: 8px 12px; cursor: pointer;
+    border: 1px solid transparent; transition: border-color 0.15s;
+  }
+  .cand-item:active { border-color: var(--leaf); }
+  .cand-emoji { font-size: 22px; }
+  .cand-name { font-size: 13px; font-weight: 500; flex: 1; }
+  .cand-has { font-size: 10px; color: var(--leaf); font-weight: 600; }
+
+  .no-cam {
+    flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    color: rgba(255,255,255,0.5); font-size: 13px; gap: 8px;
+  }
+  .no-cam-icon { font-size: 40px; }
+
+  /* ── LIST SCREEN ── */
+  #list-screen { background: var(--paper); }
+  .list-search-wrap { padding: 12px 16px 8px; background: var(--paper); position: sticky; top: 0; z-index: 10; }
+  .search-input {
+    width: 100%; background: var(--paper2); border: 1px solid var(--border);
+    border-radius: 24px; padding: 9px 16px 9px 36px; font-size: 13px; color: var(--ink);
+    outline: none; appearance: none;
+  }
+  .search-wrap { position: relative; }
+  .search-icon { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); font-size: 14px; color: var(--ink-muted); pointer-events: none; }
+
+  .part-header {
+    padding: 6px 16px 4px;
+    font-size: 10px; color: var(--stamp-gold); font-weight: 700;
+    letter-spacing: 0.15em; text-transform: uppercase;
+    background: var(--forest); margin: 0;
+  }
+  .country-item {
+    display: flex; align-items: center; gap: 12px;
+    padding: 10px 16px; border-bottom: 1px solid var(--border);
+    cursor: pointer; background: var(--paper); transition: background 0.1s;
+  }
+  .country-item:active { background: var(--paper2); }
+  .ci-flag { font-size: 28px; min-width: 36px; }
+  .ci-info { flex: 1; min-width: 0; }
+  .ci-name { font-size: 14px; font-weight: 600; color: var(--forest); }
+  .ci-topic { font-size: 11px; color: var(--ink-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 1px; }
+  .ci-num { font-size: 10px; color: var(--stamp-gold); font-weight: 700; min-width: 32px; text-align: right; }
+  .ci-arrow { color: var(--border); font-size: 12px; }
+  .no-link-badge { width: 6px; height: 6px; border-radius: 50%; background: var(--paper2); border: 1px solid var(--border); flex-shrink: 0; }
+  .has-link-badge { width: 6px; height: 6px; border-radius: 50%; background: var(--leaf); flex-shrink: 0; }
+
+  /* ── ABOUT SCREEN ── */
+  #about-screen { background: var(--paper); padding: 20px 16px; gap: 0; }
+  .about-cover {
+    background: var(--forest); border-radius: 12px; padding: 24px 20px; margin-bottom: 20px;
+    text-align: center;
+  }
+  .about-cover-emoji { font-size: 48px; margin-bottom: 10px; }
+  .about-cover-title { color: var(--stamp-gold); font-size: 10px; letter-spacing: 0.2em; margin-bottom: 4px; }
+  .about-cover-name { color: #fff; font-size: 17px; font-weight: 700; }
+  .stat-row { display: flex; gap: 10px; margin-bottom: 16px; }
+  .stat-box {
+    flex: 1; background: var(--paper2); border-radius: 10px; padding: 12px;
+    text-align: center; border: 1px solid var(--border);
+  }
+  .stat-num { font-size: 24px; font-weight: 700; color: var(--forest); }
+  .stat-lbl { font-size: 10px; color: var(--ink-muted); margin-top: 2px; }
+  .about-section-title { font-size: 11px; font-weight: 700; color: var(--ink-muted); letter-spacing: 0.1em; text-transform: uppercase; margin-bottom: 8px; margin-top: 16px; }
+  .how-step {
+    display: flex; gap: 10px; align-items: flex-start;
+    padding: 10px 0; border-bottom: 1px solid var(--border);
+  }
+  .how-num {
+    width: 24px; height: 24px; border-radius: 50%; background: var(--forest);
+    color: var(--stamp-gold); font-size: 11px; font-weight: 700;
+    display: flex; align-items: center; justify-content: center; flex-shrink: 0; margin-top: 1px;
+  }
+  .how-text { font-size: 13px; color: var(--ink); line-height: 1.5; }
+  .how-sub { font-size: 11px; color: var(--ink-muted); margin-top: 2px; }
+  .tip-box {
+    background: #FFF8E7; border: 1px solid #E8D48A; border-radius: 10px; padding: 12px 14px; margin-top: 16px;
+  }
+  .tip-box p { font-size: 12px; color: #7A6300; line-height: 1.6; }
+</style>
+</head>
+<body>
+
+<!-- PASSPORT COVER -->
+<div id="cover">
+  <div class="cover-emblem">🌍</div>
+  <div class="cover-title">Environmental Passport</div>
+  <div class="cover-name">세계지도 속<br>환경이야기</div>
+  <div class="cover-sub">국기 스캐너</div>
+  <div class="cover-line"></div>
+  <button class="cover-open" onclick="openPassport()">여권 열기 →</button>
+</div>
+
+<div id="app">
+  <!-- HEADER -->
+  <div class="pp-header">
+    <div class="pp-header-icon">🌿</div>
+    <div class="pp-header-text">
+      <h1>Environmental Passport</h1>
+      <p>세계지도 속 환경이야기</p>
+    </div>
+    <div class="pp-header-badge" id="count-badge">76국</div>
+  </div>
+
+  <!-- TABS -->
+  <div class="tab-bar">
+    <button class="tab active" onclick="switchTab('scan')">
+      <span class="tab-icon">📷</span>국기 스캔
+    </button>
+    <button class="tab" onclick="switchTab('list')">
+      <span class="tab-icon">📋</span>나라 목록
+    </button>
+    <button class="tab" onclick="switchTab('about')">
+      <span class="tab-icon">🗺️</span>안내
+    </button>
+  </div>
+
+  <!-- SCAN SCREEN -->
+  <div id="scan-screen" class="screen active">
+    <div class="camera-area">
+      <video id="video" autoplay playsinline muted></video>
+      <canvas id="canvas"></canvas>
+      <div class="scan-frame">
+        <div class="scan-rect">
+          <div class="scan-pulse" id="scan-pulse"></div>
+          <div class="corner tl"></div><div class="corner tr"></div>
+          <div class="corner bl"></div><div class="corner br"></div>
+        </div>
+      </div>
+      <div class="scan-hint" id="scan-hint">카메라를 시작해주세요</div>
+    </div>
+    <div class="scan-controls">
+      <button class="btn-primary" id="btn-cam" onclick="toggleCamera()">
+        📷 카메라 시작
+      </button>
+      <button class="btn-secondary" id="btn-shot" onclick="captureFrame()" disabled title="국기 인식">
+        ✅
+      </button>
+    </div>
+    <div id="result-panel">
+      <div class="result-drag"></div>
+      <div class="stamp-card" id="stamp-card"></div>
+      <div class="cand-label">혹시 이 나라인가요?</div>
+      <div class="cand-list" id="cand-list"></div>
+    </div>
+  </div>
+
+  <!-- LIST SCREEN -->
+  <div id="list-screen" class="screen">
+    <div class="list-search-wrap">
+      <div class="search-wrap">
+        <span class="search-icon">🔍</span>
+        <input class="search-input" type="search" placeholder="나라 이름 검색..." id="search-input" oninput="filterList()">
+      </div>
+    </div>
+    <div id="country-list-container"></div>
+  </div>
+
+  <!-- ABOUT SCREEN -->
+  <div id="about-screen" class="screen">
+    <div class="about-cover">
+      <div class="about-cover-emoji">🌍</div>
+      <div class="about-cover-title">Environmental Passport</div>
+      <div class="about-cover-name">세계지도 속 환경이야기</div>
+    </div>
+    <div class="stat-row">
+      <div class="stat-box">
+        <div class="stat-num">8</div>
+        <div class="stat-lbl">개 파트</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-num" id="total-count">76</div>
+        <div class="stat-lbl">개 나라 이야기</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-num" id="link-count">—</div>
+        <div class="stat-lbl">패들렛 등록</div>
+      </div>
+    </div>
+    <div class="about-section-title">사용 방법</div>
+    <div class="how-step">
+      <div class="how-num">1</div>
+      <div>
+        <div class="how-text">📷 스캔 탭에서 카메라 시작</div>
+        <div class="how-sub">후면 카메라가 자동으로 켜집니다</div>
+      </div>
+    </div>
+    <div class="how-step">
+      <div class="how-num">2</div>
+      <div>
+        <div class="how-text">🏳️ 국기에 카메라를 가까이 대기</div>
+        <div class="how-sub">금색 사각형 안에 국기 전체가 들어오게 해주세요</div>
+      </div>
+    </div>
+    <div class="how-step">
+      <div class="how-num">3</div>
+      <div>
+        <div class="how-text">✅ 오른쪽 버튼으로 인식하기</div>
+        <div class="how-sub">색상을 분석해 가장 비슷한 나라를 찾아드려요</div>
+      </div>
+    </div>
+    <div class="how-step">
+      <div class="how-num">4</div>
+      <div>
+        <div class="how-text">📌 패들렛 열기 버튼 클릭</div>
+        <div class="how-sub">해당 나라의 학생 활동 패들렛으로 바로 이동해요</div>
+      </div>
+    </div>
+    <div class="tip-box">
+      <p>💡 <strong>인식이 잘 안 될 때</strong><br>
+      비슷한 색의 국기는 혼동될 수 있어요. 아래 후보 목록에서 올바른 나라를 직접 선택하거나, '나라 목록' 탭에서 직접 찾아보세요!</p>
+    </div>
+  </div>
+</div>
+
+<script>
+// ── DATA ──
+const PARTS = [
+  {name:"PART 1 · 유럽과 러시아", icon:"🏔️"},
+  {name:"PART 2 · 아프리카", icon:"🌍"},
+  {name:"PART 3 · 서남아시아·중앙아시아", icon:"🕌"},
+  {name:"PART 4 · 남아시아·동남아시아", icon:"🌴"},
+  {name:"PART 5 · 오세아니아", icon:"🐨"},
+  {name:"PART 6 · 남아메리카·중앙아메리카", icon:"🌿"},
+  {name:"PART 7 · 북아메리카·극지방", icon:"🧊"},
+  {name:"PART 8 · 동아시아", icon:"🏯"},
+];
+
+const ENTRIES = [
+  {id:"1-01",part:0,country:"노르웨이",code:"NO",flag:"🇳🇴",topic:"기온 상승으로 바뀌는 수산물지도",url:"https://padlet.com/hakjang/padlet-ipnbe6i2cgbcu723/wish/LNV1Q7yL1JXjWmq3",colors:[[239,43,45],[255,255,255],[0,40,104]]},
+  {id:"1-02",part:0,country:"영국",code:"GB",flag:"🇬🇧",topic:"지켜야 할 선을 넘자 자연은 '광우병'으로 반격했다",url:"https://padlet.com/hakjang/padlet-ipnbe6i2cgbcu723/wish/PR3NWxoEpRwgZb0O",colors:[[1,33,105],[200,16,46],[255,255,255]]},
+  {id:"1-03",part:0,country:"프랑스",code:"FR",flag:"🇫🇷",topic:"전자제품 수리비와 의류 수선비를 지원한다고?",url:"https://padlet.com/hakjang/padlet-ipnbe6i2cgbcu723/wish/Ae2RavoMR4n0Qnz4",colors:[[0,35,149],[237,41,57],[255,255,255]]},
+  {id:"1-04",part:0,country:"독일",code:"DE",flag:"🇩🇪",topic:"판트하며 재활용률을 높이다",url:"https://padlet.com/hakjang/padlet-ipnbe6i2cgbcu723/wish/lkROZPp0l2GvZjMg",colors:[[0,0,0],[221,0,0],[255,206,0]]},
+  {id:"1-05",part:0,country:"체코",code:"CZ",flag:"🇨🇿",topic:"헝거 스톤, 기근을 기록한 돌",url:"https://padlet.com/hakjang/padlet-ipnbe6i2cgbcu723/wish/E1P8aXpLlRGeawA9",colors:[[215,20,26],[255,255,255],[17,69,126]]},
+  {id:"1-06",part:0,country:"핀란드",code:"FI",flag:"🇫🇮",topic:"중고 가게 많은 나라, 세계 행복 지수 1위 나라",url:"https://padlet.com/hakjang/padlet-ipnbe6i2cgbcu723/wish/LNV1Q7yL1JXJWmq3",colors:[[0,63,135],[255,255,255]]},
+  {id:"1-07",part:0,country:"스웨덴",code:"SE",flag:"🇸🇪",topic:"도시 전체가 이사하는 키루나",url:"https://padlet.com/hakjang/padlet-ipnbe6i2cgbcu723/wish/wKmOZ57m1zPoazMA",colors:[[0,106,167],[254,204,0]]},
+  {id:"1-08",part:0,country:"에스파냐",code:"ES",flag:"🇪🇸",topic:"백색혁명으로 고통받는 유럽의 채소밭",url:"https://padlet.com/hakjang/padlet-ipnbe6i2cgbcu723/wish/R7dXadNrPdxeZ6bl",colors:[[170,21,27],[241,191,0],[255,255,255]]},
+  {id:"1-09",part:0,country:"네덜란드",code:"NL",flag:"🇳🇱",topic:"사람보다 자전거가 더 많은 나라",url:"https://padlet.com/hakjang/padlet-ipnbe6i2cgbcu723/wish/lkROZPp0l2GMZjMg",colors:[[174,28,40],[255,255,255],[33,70,139]]},
+  {id:"1-10",part:0,country:"스위스",code:"CH",flag:"🇨🇭",topic:"어느 빙하의 장례식",url:"https://padlet.com/hakjang/padlet-ipnbe6i2cgbcu723/wish/E1P8aXpLlRGNawA9",colors:[[255,0,0],[255,255,255]]},
+  {id:"1-11",part:0,country:"세르비아",code:"RS",flag:"🇷🇸",topic:"녹색 차 대신 깨끗한 사과와 녹색 잔디를!",url:"https://padlet.com/hakjang/padlet-ipnbe6i2cgbcu723/wish/L8KjW9vL1o68aJbv",colors:[[198,54,60],[0,82,165],[255,255,255]]},
+  {id:"1-12",part:0,country:"튀르키예",code:"TR",flag:"🇹🇷",topic:"마르마라해를 뒤덮은 점액질의 정체는?",url:"https://padlet.com/hakjang/padlet-ipnbe6i2cgbcu723/wish/BJkrQA9Ll5MAQEge",colors:[[227,10,23],[255,255,255]]},
+  {id:"1-13",part:0,country:"벨라루스",code:"BY",flag:"🇧🇾",topic:"체르노빌 핵발전소 사고의 최대 피해국",url:"https://padlet.com/hakjang/padlet-ipnbe6i2cgbcu723/wish/4b3zaMpPlYxmW2j7",colors:[[0,125,67],[255,0,0],[255,255,255]]},
+  {id:"1-14",part:0,country:"우크라이나",code:"UA",flag:"🇺🇦",topic:"세계의 곡창지대가 된 건 체르노젬 덕분?",url:"https://padlet.com/hakjang/padlet-ipnbe6i2cgbcu723/wish/94PGWnor2jd4aLRV",colors:[[0,87,184],[255,215,0]]},
+  {id:"1-15",part:0,country:"러시아",code:"RU",flag:"🇷🇺",topic:"진정한 세계주의자, 바빌로프",url:"https://padlet.com/hakjang/padlet-ipnbe6i2cgbcu723/wish/v3w8Zw8MoJYkWN52",colors:[[255,255,255],[0,57,166],[213,43,30]]},
+  {id:"2-01",part:1,country:"보츠와나",code:"BW",flag:"🇧🇼",topic:"좋은 정치는 다이아몬드처럼 빛난다",url:"https://padlet.com/hakjang/padlet-ipnbe6i2cgbcu723/wish/AL83Wz7Kxp2ea0Pg",colors:[[117,196,227],[0,0,0],[255,255,255]]},
+  {id:"2-02",part:1,country:"마다가스카르",code:"MG",flag:"🇲🇬",topic:"바오밥나무를 지켜라!",url:"https://padlet.com/hakjang/padlet-ipnbe6i2cgbcu723/wish/lDK1ZRLqlrdDaJ9z",colors:[[252,209,22],[0,154,68],[255,255,255]]},
+  {id:"2-03",part:1,country:"모잠비크",code:"MZ",flag:"🇲🇿",topic:"땅뺏기 싸움에서 승리한 농부와 시민의 연대",url:"https://padlet.com/hakjang/padlet-ipnbe6i2cgbcu723/wish/0BA3Zpo8r2PxQnPb",colors:[[0,100,0],[255,215,0],[0,0,255],[255,0,0],[255,255,255]]},
+  {id:"2-04",part:1,country:"르완다",code:"RW",flag:"🇷🇼",topic:"비닐봉지 없는 나라, 마운틴고릴라 있는 나라",url:"https://padlet.com/hakjang/padlet-ipnbe6i2cgbcu723/wish/dMA1W85B1ePXa4OV",colors:[[20,133,194],[255,215,0],[0,169,79]]},
+  {id:"2-05",part:1,country:"탄자니아",code:"TZ",flag:"🇹🇿",topic:"야생동물의 천국? 세렝게티와 '보전 난민'의 역설",url:"https://padlet.com/hakjang/padlet-ipnbe6i2cgbcu723/wish/Xb8YaLpDlA7Bayn1",colors:[[0,0,0],[30,166,90],[0,115,188],[252,223,7]]},
+  {id:"2-06",part:1,country:"케냐",code:"KE",flag:"🇰🇪",topic:"아보카도 농장에 쫓겨나는 코끼리",url:"https://padlet.com/hakjang/padlet-ipnbe6i2cgbcu723/wish/lkDVaKVdlqoMWPp9",colors:[[0,100,0],[196,30,58],[255,255,255],[0,0,0]]},
+  {id:"2-07",part:1,country:"우간다",code:"UG",flag:"🇺🇬",topic:"지속 가능성을 배우는 빅토리아호",url:"https://padlet.com/hakjang/padlet-ipnbe6i2cgbcu723/wish/PVKBQOpXlM5kZj5x",colors:[[0,0,0],[252,209,22],[220,36,31],[255,255,255]]},
+  {id:"2-08",part:1,country:"소말리아",code:"SO",flag:"🇸🇴",topic:"분쟁은 굶주림과 같이 다닌다",url:"https://padlet.com/hakjang/padlet-ipnbe6i2cgbcu723/wish/e9YpQNp6ljy1WxjM",colors:[[65,137,221],[255,255,255]]},
+  {id:"2-09",part:1,country:"콩고민주공화국",code:"CD",flag:"🇨🇩",topic:"수력발전이 최선의 대안일까?",url:"https://padlet.com/hakjang/padlet-ipnbe6i2cgbcu723/wish/J24jaloVjAvrW0A1",colors:[[0,114,188],[255,0,0],[255,215,0]]},
+  {id:"2-10",part:1,country:"나이지리아",code:"NG",flag:"🇳🇬",topic:"석유 기업의 부당함에 저항한 켄 사로 위와",url:"https://padlet.com/hakjang/padlet-ipnbe6i2cgbcu723/wish/mDRxWBqLlv2qZjb1",colors:[[0,128,0],[255,255,255]]},
+  {id:"2-11",part:1,country:"가나",code:"GH",flag:"🇬🇭",topic:"지구의 쓰레기통이 된 아크라",url:"https://padlet.com/hakjang/padlet-ipnbe6i2cgbcu723/wish/MbejW1OBmnxAQNkG",colors:[[0,100,0],[254,203,0],[204,0,0],[0,0,0]]},
+  {id:"2-12",part:1,country:"코트디부아르",code:"CI",flag:"🇨🇮",topic:"코끼리 숲을 초콜릿이 점령하다",url:"https://padlet.com/hakjang/padlet-ipnbe6i2cgbcu723/wish/mlNDZ3On1w5KZznG",colors:[[240,101,53],[255,255,255],[0,115,42]]},
+  {id:"2-13",part:1,country:"가봉",code:"GA",flag:"🇬🇦",topic:"에볼라 창궐과 개발은 밀접한 관련이 있다",url:"https://padlet.com/hakjang/padlet-ipnbe6i2cgbcu723/wish/kxodWG2yl6zvZgP7",colors:[[0,158,96],[255,215,0],[0,82,165]]},
+  {id:"2-14",part:1,country:"감비아",code:"GM",flag:"🇬🇲",topic:"어분 공장으로 호수는 오염되고 바다는 텅 비고",url:"https://padlet.com/hakjang/padlet-ipnbe6i2cgbcu723/wish/KxJvagpk06ovQAg0",colors:[[0,72,127],[255,255,255],[59,178,72],[220,36,31]]},
+  {id:"2-15",part:1,country:"모리타니",code:"MR",flag:"🇲🇷",topic:"남획 뒤에 남겨진 배 무덤",url:"https://padlet.com/hakjang/padlet-ipnbe6i2cgbcu723/wish/NvylWEj7lDwwa0OX",colors:[[0,94,60],[255,215,0],[220,36,31]]},
+  {id:"2-16",part:1,country:"튀니지",code:"TN",flag:"🇹🇳",topic:"아랍의 봄은 '빵'에서 시작되었다",url:"https://padlet.com/hakjang/padlet-ipnbe6i2cgbcu723/wish/O7A9QmorMYbJW6x3",colors:[[227,10,23],[255,255,255]]},
+  {id:"2-17",part:1,country:"부르키나파소",code:"BF",flag:"🇧🇫",topic:"채소밭으로 녹색장성을 만들다",url:"https://padlet.com/hakjang/padlet-ipnbe6i2cgbcu723/wish/YDgnZe1r6DJoZwrA",colors:[[239,43,45],[255,215,0],[0,100,0]]},
+  {id:"2-18",part:1,country:"에티오피아",code:"ET",flag:"🇪🇹",topic:"아프리카는 지금 물 전쟁 중",url:"https://padlet.com/hakjang/padlet-ipnbe6i2cgbcu723/wish/LNV1Q7yL1JDJWmq3",colors:[[0,138,0],[252,220,0],[239,51,64],[0,32,91]]},
+  {id:"2-19",part:1,country:"이집트",code:"EG",flag:"🇪🇬",topic:"수에즈 운하, 아시아와 유럽을 연결하는 물류 이동 통로",url:"https://padlet.com/hakjang/padlet-ipnbe6i2cgbcu723/wish/PR3NWxoEpRj1Zb0O",colors:[[206,17,38],[255,255,255],[0,0,0]]},
+  {id:"3-01",part:2,country:"아랍에미리트",code:"AE",flag:"🇦🇪",topic:"라마단 기간은 무슬림들의 블랙프라이데이?",url:"https://padlet.com/hakjang/padlet-ipnbe6i2cgbcu723/wish/goElQyOp7eMmW3yY",colors:[[0,119,73],[255,255,255],[0,0,0],[255,0,0]]},
+  {id:"3-02",part:2,country:"사우디아라비아",code:"SA",flag:"🇸🇦",topic:"네옴 시티는 기후 위기의 해법일 수 있을까?",url:"https://padlet.com/hakjang/padlet-ipnbe6i2cgbcu723/wish/wKmOZ57m1zboazMA",colors:[[0,106,78],[255,255,255]]},
+  {id:"3-03",part:2,country:"이라크",code:"IQ",flag:"🇮🇶",topic:"무기들의 묘지",url:"https://padlet.com/hakjang/padlet-ipnbe6i2cgbcu723/wish/Ae2RavoMR4A9Qnz4",colors:[[206,17,38],[255,255,255],[0,0,0],[0,122,61]]},
+  {id:"3-04",part:2,country:"이란",code:"IR",flag:"🇮🇷",topic:"세계 최초로 습지 협약이 만들어진 곳, 람사르",url:"https://padlet.com/hakjang/padlet-ipnbe6i2cgbcu723/wish/XGyBQb1LdvVoaL6K",colors:[[0,128,0],[255,255,255],[206,17,38]]},
+  {id:"3-05",part:2,country:"시리아",code:"SY",flag:"🇸🇾",topic:"리틀 아말의 목소리가 들리나요?",url:"https://padlet.com/hakjang/padlet-ipnbe6i2cgbcu723/wish/R7dXadNrPd4eZ6bl",colors:[[206,17,38],[255,255,255],[0,0,0],[0,122,61]]},
+  {id:"3-06",part:2,country:"카자흐스탄·우즈베키스탄",code:"KZ",flag:"🇰🇿",topic:"과도한 욕심이 부른 재앙으로 사라지는 아랄해",url:"https://padlet.com/hakjang/padlet-ipnbe6i2cgbcu723/wish/j40PQDYk1drlZvXB",colors:[[0,171,169],[255,205,0]]},
+  {id:"4-01",part:3,country:"파키스탄",code:"PK",flag:"🇵🇰",topic:"대홍수가 청바지 가격을 밀어 올리다",url:"https://padlet.com/hakjang/padlet-ipnbe6i2cgbcu723/wish/lkROZPp0l2vMZjMg",colors:[[1,119,68],[255,255,255]]},
+  {id:"4-02",part:3,country:"인도",code:"IN",flag:"🇮🇳",topic:"힌두교의 나라가 소고기 최대 수출국?",url:"https://padlet.com/hakjang/padlet-ipnbe6i2cgbcu723/wish/zV61Q6xL14djWO98",colors:[[255,153,51],[255,255,255],[19,136,8],[0,0,128]]},
+  {id:"4-03",part:3,country:"인도",code:"IN",flag:"🇮🇳",topic:"와이파이 라우터를 만드는 공장의 슬픔",url:"",colors:[[255,153,51],[255,255,255],[19,136,8],[0,0,128]]},
+  {id:"4-04",part:3,country:"인도",code:"IN",flag:"🇮🇳",topic:"모든 불공정의 시작, 목화밭",url:"",colors:[[255,153,51],[255,255,255],[19,136,8],[0,0,128]]},
+  {id:"4-05",part:3,country:"방글라데시",code:"BD",flag:"🇧🇩",topic:"라나 플라자 붕괴 사고와 힙하고 값싼 내 티셔츠",url:"https://padlet.com/hakjang/padlet-ipnbe6i2cgbcu723/wish/E851Q0Ol127XaVAb",colors:[[0,106,78],[243,59,61]]},
+  {id:"4-06",part:3,country:"방글라데시",code:"BD",flag:"🇧🇩",topic:"기후 재난을 넘어 기후 적응으로",url:"",colors:[[0,106,78],[243,59,61]]},
+  {id:"4-07",part:3,country:"태국",code:"TH",flag:"🇹🇭",topic:"탕후루와 초미세먼지는 관련이 있을까?",url:"https://padlet.com/hakjang/padlet-ipnbe6i2cgbcu723/wish/1xkVaqoJwnw9Zl0e",colors:[[165,25,47],[255,255,255],[40,80,140]]},
+  {id:"4-08",part:3,country:"베트남",code:"VN",flag:"🇻🇳",topic:"메콩 삼각주와 아프리카의 밥그릇",url:"https://padlet.com/hakjang/padlet-ipnbe6i2cgbcu723/wish/BJkrQA9Ll5lAQEge",colors:[[218,37,29],[255,216,0]]},
+  {id:"4-09",part:3,country:"싱가포르",code:"SG",flag:"🇸🇬",topic:"쓰레기 매립지로 만든 섬, 세마카우",url:"https://padlet.com/hakjang/padlet-ipnbe6i2cgbcu723/wish/MxrmZYBLmomzWGOq",colors:[[239,43,45],[255,255,255]]},
+  {id:"4-10",part:3,country:"필리핀",code:"PH",flag:"🇵🇭",topic:"전 세계에서 최악의 해양 플라스틱 쓰레기를 배출하는 나라",url:"https://padlet.com/hakjang/padlet-ipnbe6i2cgbcu723/wish/jpoxajkrA9AnQbPE",colors:[[0,56,168],[206,17,38],[255,255,255],[255,205,0]]},
+  {id:"4-11",part:3,country:"인도네시아",code:"ID",flag:"🇮🇩",topic:"자카르타가 가라앉고 있다",url:"https://padlet.com/hakjang/padlet-ipnbe6i2cgbcu723/wish/4b3zaMpPlYlmW2j7",colors:[[206,17,38],[255,255,255]]},
+  {id:"4-12",part:3,country:"말레이시아",code:"MY",flag:"🇲🇾",topic:"내 운동화가 시작되는 곳, 말레이시아 숲",url:"https://padlet.com/hakjang/padlet-ipnbe6i2cgbcu723/wish/YBl3Z2On1r17Wv16",colors:[[204,0,0],[255,204,0],[0,60,118],[255,255,255]]},
+  {id:"5-01",part:4,country:"호주",code:"AU",flag:"🇦🇺",topic:"산호초가 보내는 조난 신호",url:"https://padlet.com/hakjang/padlet-ipnbe6i2cgbcu723/wish/x5A7aronVrVxQwr6",colors:[[0,0,139],[204,0,0],[255,255,255]]},
+  {id:"5-02",part:4,country:"뉴질랜드",code:"NZ",flag:"🇳🇿",topic:"세계 최초 생물 보안법",url:"https://padlet.com/hakjang/padlet-ipnbe6i2cgbcu723/wish/9kmlZVpLl4leapgV",colors:[[0,0,128],[204,0,0],[255,255,255]]},
+  {id:"5-03",part:4,country:"마셜 제도",code:"MH",flag:"🇲🇭",topic:"비키니 환초에서 자행된 핵실험",url:"https://padlet.com/hakjang/padlet-ipnbe6i2cgbcu723/wish/AL83Wz7Kxpxea0Pg",colors:[[0,57,166],[255,255,255],[255,154,0]]},
+  {id:"5-04",part:4,country:"나우루",code:"NR",flag:"🇳🇷",topic:"콜라 식민지가 되는 건 한순간",url:"https://padlet.com/hakjang/padlet-ipnbe6i2cgbcu723/wish/do3MQJwbl9l6Z15w",colors:[[0,0,139],[255,215,0],[255,255,255]]},
+  {id:"5-05",part:4,country:"바누아투",code:"VU",flag:"🇻🇺",topic:"기후 위기로부터 보호받을 권리",url:"https://padlet.com/hakjang/padlet-ipnbe6i2cgbcu723/wish/lDK1ZRLqlrlDaJ9z",colors:[[0,145,84],[0,50,153],[254,0,0],[255,215,0],[0,0,0]]},
+  {id:"5-06",part:4,country:"미드웨이 환초",code:"UM",flag:"🏝️",topic:"앨버트로스는 창공을 날고 싶다",url:"",colors:[[0,57,166],[255,255,255]]},
+  {id:"6-01",part:5,country:"칠레",code:"CL",flag:"🇨🇱",topic:"아타카마 사막의 경고",url:"https://padlet.com/hakjang/padlet-ipnbe6i2cgbcu723/wish/0BA3Zpo8r2rxQnPb",colors:[[212,16,16],[255,255,255],[0,57,166]]},
+  {id:"6-02",part:5,country:"에콰도르",code:"EC",flag:"🇪🇨",topic:"세계 최초로 '해안의 권리'를 인정한 나라",url:"https://padlet.com/hakjang/padlet-ipnbe6i2cgbcu723/wish/dMA1W85B1e1Xa4OV",colors:[[255,215,0],[0,56,168],[206,17,38]]},
+  {id:"6-03",part:5,country:"베네수엘라",code:"VE",flag:"🇻🇪",topic:"오리노코 광산에서 자행되는 불법들",url:"https://padlet.com/hakjang/padlet-ipnbe6i2cgbcu723/wish/Xb8YaLpDlAlBayn1",colors:[[207,20,43],[0,56,168],[252,209,22]]},
+  {id:"6-04",part:5,country:"아르헨티나",code:"AR",flag:"🇦🇷",topic:"생선 가공 공장의 마법, 분홍색 호수",url:"https://padlet.com/hakjang/padlet-ipnbe6i2cgbcu723/wish/lkDVaKVdlqlMWPp9",colors:[[116,172,223],[255,255,255],[252,179,21]]},
+  {id:"6-05",part:5,country:"콜롬비아",code:"CO",flag:"🇨🇴",topic:"교통지옥의 구세주, 케이블카",url:"https://padlet.com/hakjang/padlet-ipnbe6i2cgbcu723/wish/PVKBQOpXlMlkZj5x",colors:[[252,209,22],[0,56,147],[205,21,42]]},
+  {id:"6-06",part:5,country:"볼리비아",code:"BO",flag:"🇧🇴",topic:"가뭄으로 인한 비상시국 선포",url:"https://padlet.com/hakjang/padlet-ipnbe6i2cgbcu723/wish/e9YpQNp6ljl1WxjM",colors:[[213,43,30],[255,215,0],[0,122,61]]},
+  {id:"6-07",part:5,country:"브라질",code:"BR",flag:"🇧🇷",topic:"생태 희생 지역, 세하두",url:"https://padlet.com/hakjang/padlet-ipnbe6i2cgbcu723/wish/J24jaloVjAjrW0A1",colors:[[0,155,58],[255,223,0],[0,39,118]]},
+  {id:"6-08",part:5,country:"수리남",code:"SR",flag:"🇸🇷",topic:"미나마타 협약이 무시되는 금광 개발",url:"https://padlet.com/hakjang/padlet-ipnbe6i2cgbcu723/wish/MbejW1OBmnmAQNkG",colors:[[55,151,60],[255,255,255],[183,28,28]]},
+  {id:"6-09",part:5,country:"파나마",code:"PA",flag:"🇵🇦",topic:"전 세계 물류 대란을 일으킨 이상 기후",url:"https://padlet.com/hakjang/padlet-ipnbe6i2cgbcu723/wish/kxodWG2yl6lvZgP7",colors:[[255,255,255],[0,56,168],[206,17,38]]},
+  {id:"6-10",part:5,country:"코스타리카",code:"CR",flag:"🇨🇷",topic:"벌, 박쥐, 벌새, 나비에게 시민권을 주다",url:"https://padlet.com/hakjang/padlet-ipnbe6i2cgbcu723/wish/KxJvagpk060vQAg0",colors:[[0,56,168],[255,255,255],[206,17,38]]},
+  {id:"6-11",part:5,country:"벨리즈",code:"BZ",flag:"🇧🇿",topic:"'위험에 처한 세계유산' 목록에서 벗어난 산호초",url:"https://padlet.com/hakjang/padlet-ipnbe6i2cgbcu723/wish/yEPVZkorYqYYZb0Y",colors:[[0,60,136],[255,0,0],[255,255,255]]},
+  {id:"6-12",part:5,country:"아이티",code:"HT",flag:"🇭🇹",topic:"어쩌다 숲이 1%만 남게 되었을까?",url:"https://padlet.com/hakjang/padlet-ipnbe6i2cgbcu723/wish/O7A9QmorMYMJW6x3",colors:[[0,20,137],[214,1,16]]},
+  {id:"6-13",part:5,country:"과테말라",code:"GT",flag:"🇬🇹",topic:"마야 생물권 보호림이 활기를 띠다",url:"https://padlet.com/hakjang/padlet-ipnbe6i2cgbcu723/wish/YDgnZe1r6D6oZwrA",colors:[[0,119,73],[255,255,255]]},
+  {id:"6-14",part:5,country:"멕시코",code:"MX",flag:"🇲🇽",topic:"환경문제를 잘 아는 과학자 출신 대통령, 셰인바움",url:"https://padlet.com/hakjang/padlet-ipnbe6i2cgbcu723/wish/LNV1Q7yL1J1JWmq3",colors:[[0,104,71],[206,17,38],[255,255,255]]},
+  {id:"6-15",part:5,country:"쿠바",code:"CU",flag:"🇨🇺",topic:"기후 위기를 극복할 대안적인 농업",url:"https://padlet.com/hakjang/padlet-ipnbe6i2cgbcu723/wish/PR3NWxoEpRp1Zb0O",colors:[[0,0,153],[255,255,255],[206,17,38],[255,215,0]]},
+  {id:"7-01",part:6,country:"미국",code:"US",flag:"🇺🇸",topic:"카트리나 대참사의 시작은 운하였다",url:"https://padlet.com/hakjang/padlet-ipnbe6i2cgbcu723/wish/goElQyOp7e7mW3yY",colors:[[178,34,52],[60,59,110],[255,255,255]]},
+  {id:"7-02",part:6,country:"미국",code:"US",flag:"🇺🇸",topic:"캘리포니아의 그린 법률 패키지",url:"",colors:[[178,34,52],[60,59,110],[255,255,255]]},
+  {id:"7-03",part:6,country:"캐나다",code:"CA",flag:"🇨🇦",topic:"고대 숲을 지키기 위한 시민 불복종",url:"https://padlet.com/hakjang/padlet-ipnbe6i2cgbcu723/wish/XGyBQb1LdvdoaL6K",colors:[[255,0,0],[255,255,255]]},
+  {id:"7-04",part:6,country:"캐나다",code:"CA",flag:"🇨🇦",topic:"키스톤 XL 프로젝트는 과연 어떻게 될까?",url:"",colors:[[255,0,0],[255,255,255]]},
+  {id:"7-05",part:6,country:"그린란드",code:"GL",flag:"🇬🇱",topic:"트럼프는 왜 그린란드를 사고 싶어 할까?",url:"https://padlet.com/hakjang/padlet-ipnbe6i2cgbcu723/wish/j40PQDYk1d1lZvXB",colors:[[255,255,255],[0,85,164]]},
+  {id:"7-06",part:6,country:"북극",code:"AQ",flag:"❄️",topic:"스발바르 종자 저장고는 인류의 보험",url:"https://padlet.com/hakjang/padlet-ipnbe6i2cgbcu723/wish/lkROZPp0l2lMZjMg",colors:[[255,255,255],[0,0,150]]},
+  {id:"7-07",part:6,country:"남극",code:"AQ",flag:"🧊",topic:"빙하가 누르고 있는 평화",url:"https://padlet.com/hakjang/padlet-ipnbe6i2cgbcu723/wish/zV61Q6xL141jWO98",colors:[[255,255,255],[0,0,150]]},
+  {id:"8-01",part:7,country:"중국",code:"CN",flag:"🇨🇳",topic:"세련된 디지털 기기 뒤에 가려진 비극",url:"https://padlet.com/hakjang/padlet-ipnbe6i2cgbcu723/wish/E1P8aXpLlRlNawA9",colors:[[222,41,16],[255,222,0]]},
+  {id:"8-02",part:7,country:"몽골",code:"MN",flag:"🇲🇳",topic:"사막화 방지를 위해 주변국들도 함께해야",url:"https://padlet.com/hakjang/padlet-ipnbe6i2cgbcu723/wish/E851Q0Ol121XaVAb",colors:[[193,40,49],[0,51,160],[246,186,64]]},
+  {id:"8-03",part:7,country:"대만",code:"TW",flag:"🇹🇼",topic:"치파겟돈을 이끌 뻔한 가뭄",url:"https://padlet.com/hakjang/padlet-ipnbe6i2cgbcu723/wish/LNV1Q7yL1JxzWmq3",colors:[[255,0,0],[0,0,149],[255,255,255]]},
+  {id:"8-04",part:7,country:"일본",code:"JP",flag:"🇯🇵",topic:"바다는 방사성 쓰레기장이 아니다",url:"https://padlet.com/hakjang/padlet-ipnbe6i2cgbcu723/wish/PR3NWxoEpRd2Zb0O",colors:[[188,0,45],[255,255,255]]},
+  {id:"8-05",part:7,country:"대한민국",code:"KR",flag:"🇰🇷",topic:"새만금으로 새들의 밥상을 걷어차고 얻은 것은?",url:"https://padlet.com/hakjang/padlet-ipnbe6i2cgbcu723/wish/goElQyOp7eDwW3yY",colors:[[205,46,58],[0,71,160],[255,255,255]]},
+];
+
+// ── STATE ──
+let stream = null;
+let camActive = false;
+let currentEntry = null;
+
+// ── INIT ──
+function openPassport() {
+  document.getElementById('cover').classList.add('hide');
+  renderList();
+  updateStats();
+}
+
+function updateStats() {
+  const withLink = ENTRIES.filter(e=>e.url).length;
+  document.getElementById('link-count').textContent = withLink;
+  document.getElementById('total-count').textContent = ENTRIES.length;
+  document.getElementById('count-badge').textContent = ENTRIES.length + '국';
+}
+
+// ── TABS ──
+function switchTab(t) {
+  document.querySelectorAll('.tab').forEach(el => el.classList.remove('active'));
+  document.querySelectorAll('.screen').forEach(el => el.classList.remove('active'));
+  const tabIdx = {scan:0,list:1,about:2}[t];
+  document.querySelectorAll('.tab')[tabIdx].classList.add('active');
+  document.getElementById(t+'-screen').classList.add('active');
+}
+
+// ── CAMERA ──
+async function toggleCamera() {
+  if (camActive) {
+    stopCamera();
+  } else {
+    await startCamera();
+  }
+}
+
+async function startCamera() {
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: 'environment', width:{ideal:1280}, height:{ideal:720} }
+    });
+    document.getElementById('video').srcObject = stream;
+    camActive = true;
+    document.getElementById('btn-cam').innerHTML = '⏹ 카메라 끄기';
+    document.getElementById('btn-cam').style.background = '#444';
+    document.getElementById('btn-shot').disabled = false;
+    document.getElementById('scan-pulse').classList.add('active');
+    document.getElementById('scan-hint').textContent = '금색 사각형 안에 국기를 맞춰주세요';
+  } catch(e) {
+    alert('카메라 권한이 필요합니다. 브라우저 설정을 확인해주세요.');
+  }
+}
+
+function stopCamera() {
+  if (stream) { stream.getTracks().forEach(t=>t.stop()); stream = null; }
+  document.getElementById('video').srcObject = null;
+  camActive = false;
+  document.getElementById('btn-cam').innerHTML = '📷 카메라 시작';
+  document.getElementById('btn-cam').style.background = '';
+  document.getElementById('btn-shot').disabled = true;
+  document.getElementById('scan-pulse').classList.remove('active');
+  document.getElementById('scan-hint').textContent = '카메라를 시작해주세요';
+}
+
+function captureFrame() {
+  const video = document.getElementById('video');
+  const canvas = document.getElementById('canvas');
+  const W = video.videoWidth, H = video.videoHeight;
+  if (!W) return;
+  canvas.width = W; canvas.height = H;
+  const ctx = canvas.getContext('2d');
+  ctx.drawImage(video, 0, 0);
+
+  // crop to scan rect (62% width, 3:2 aspect, centered)
+  const bw = W * 0.62, bh = bw * 2/3;
+  const x0 = (W - bw)/2, y0 = (H - bh)/2;
+  const imgData = ctx.getImageData(x0, y0, bw, bh);
+  const samples = samplePixels(imgData, 500);
+  const scores = ENTRIES.map(e => ({ e, score: colorSim(samples, e.colors) }));
+  scores.sort((a,b)=>b.score-a.score);
+
+  // deduplicate by country code for candidates
+  const seen = new Set();
+  const top = [];
+  for(const s of scores) {
+    const key = s.e.code + s.e.country;
+    if(!seen.has(key)) { seen.add(key); top.push(s); }
+    if(top.length >= 4) break;
+  }
+  showResult(top[0].e, top.slice(1));
+}
+
+function samplePixels(imgData, n) {
+  const d = imgData.data, total = d.length/4;
+  const step = Math.max(1, Math.floor(total/n));
+  const s = [];
+  for(let i=0;i<total;i+=step) s.push([d[i*4],d[i*4+1],d[i*4+2]]);
+  return s;
+}
+
+function colorSim(samples, flagColors) {
+  let sum = 0;
+  for(const s of samples) {
+    let best = Infinity;
+    for(const c of flagColors) {
+      const d = Math.sqrt((s[0]-c[0])**2+(s[1]-c[1])**2+(s[2]-c[2])**2);
+      if(d<best) best=d;
+    }
+    sum += Math.max(0, 1 - best/220);
+  }
+  return sum/samples.length;
+}
+
+// ── RESULT ──
+function showResult(entry, candidates) {
+  currentEntry = entry;
+  const panel = document.getElementById('result-panel');
+  panel.classList.add('show');
+  renderStamp(entry);
+  renderCandidates(candidates);
+}
+
+function renderStamp(e) {
+  const el = document.getElementById('stamp-card');
+  el.innerHTML = `
+    <div class="stamp-top">
+      <div class="stamp-flag">${e.flag}</div>
+      <div class="stamp-info">
+        <div class="stamp-code">${e.id} · ${PARTS[e.part].icon} ${PARTS[e.part].name.split('·')[1].trim()}</div>
+        <div class="stamp-country">${e.country}</div>
+        <div class="stamp-topic">${e.topic}</div>
+      </div>
+    </div>
+    <hr class="stamp-divider">
+    ${e.url
+      ? `<button class="btn-padlet" onclick="window.open('${e.url}','_blank')">🔗 패들렛 활동 보기</button>`
+      : `<div class="no-link-msg">이 나라의 패들렛은 아직 준비 중이에요</div>`
+    }
+  `;
+}
+
+function renderCandidates(list) {
+  document.getElementById('cand-list').innerHTML = list.map(({e}) => `
+    <div class="cand-item" onclick="selectEntry('${e.id}')">
+      <span class="cand-emoji">${e.flag}</span>
+      <span class="cand-name">${e.country}<br><span style="font-size:10px;color:#999">${e.topic.substring(0,20)}…</span></span>
+      ${e.url ? '<span class="cand-has">✓</span>' : ''}
+    </div>
+  `).join('');
+}
+
+function selectEntry(id) {
+  const e = ENTRIES.find(x=>x.id===id);
+  if(e) { currentEntry=e; renderStamp(e); }
+}
+
+// ── LIST ──
+function renderList(filter='') {
+  const container = document.getElementById('country-list-container');
+  const q = filter.toLowerCase();
+  let html = '';
+  let lastPart = -1;
+  for(const e of ENTRIES) {
+    if(q && !e.country.includes(q) && !e.topic.includes(q) && !e.code.toLowerCase().includes(q)) continue;
+    if(e.part !== lastPart) {
+      html += `<div class="part-header">${PARTS[e.part].icon} ${PARTS[e.part].name}</div>`;
+      lastPart = e.part;
+    }
+    html += `
+      <div class="country-item" onclick="${e.url?`window.open('${e.url}','_blank')`:''}">
+        <div class="ci-flag">${e.flag}</div>
+        <div class="ci-info">
+          <div class="ci-name">${e.country}</div>
+          <div class="ci-topic">${e.topic}</div>
+        </div>
+        <div class="ci-num">${e.id}</div>
+        <div class="${e.url?'has-link-badge':'no-link-badge'}"></div>
+      </div>
+    `;
+  }
+  if(!html) html = '<p style="padding:24px;text-align:center;color:#999;font-size:13px">검색 결과가 없어요</p>';
+  container.innerHTML = html;
+}
+
+function filterList() {
+  renderList(document.getElementById('search-input').value);
+}
+</script>
+</body>
+</html>
